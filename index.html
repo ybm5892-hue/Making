@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>초유 조 편성기</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--line:#29364b;--text:#f4f7fb;--muted:#aab7ca;--accent:#73a7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101b2d,#090f1b 60%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;padding:20px 14px 48px}
+main{max-width:720px;margin:auto}.head{padding:12px 4px 18px}.eyebrow{color:#8eb8ff;font-size:12px;font-weight:800;letter-spacing:.12em}.head h1{font-size:29px;margin:8px 0}.head p{color:var(--muted);margin:0;line-height:1.5}
+.panel{background:rgba(21,31,48,.96);border:1px solid var(--line);border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 10px 28px #0002}
+label,.section-title{font-weight:750}.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:7px}
+select,button{font:inherit;border-radius:12px}select{width:100%;padding:13px;background:#0d1726;color:var(--text);border:1px solid #3a4b65}
+button{border:0;padding:14px 16px;font-weight:800;cursor:pointer}.primary{background:#6ea5ff;color:#081326;width:100%;margin-top:14px}.secondary{background:#25344a;color:var(--text);border:1px solid #3b4b63}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.toolbar button{padding:9px 12px;font-size:13px}
+.people{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.person{display:flex;align-items:center;gap:7px;background:#0e1929;border:1px solid #29374c;border-radius:10px;padding:10px 8px;font-size:13px;min-width:0}
+.person input{accent-color:#ff9b8e;width:17px;height:17px;flex:none}.person span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.person.out{opacity:.45}
+.stats{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:13px}.stats b{color:var(--text)}
+.group{border:1px solid #30415b;background:#101a2a;border-radius:14px;padding:13px;margin-top:10px}.group h3{margin:0 0 10px;font-size:16px;color:#9fc2ff}.members{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.member{background:#1b2940;border-radius:8px;padding:9px;font-size:14px}.num{color:#91b9ff;font-weight:800;margin-right:7px}
+.empty{color:var(--muted);text-align:center;padding:24px 8px}.hint{color:var(--muted);font-size:12px;line-height:1.5;margin-top:10px}
+@media(min-width:560px){.people{grid-template-columns:repeat(4,minmax(0,1fr))}.members{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body><main>
+<header class="head"><div class="eyebrow">CHOYU · TEAM MAKER</div><h1>초유 조 편성기</h1><p>시작 순번부터 36번 다음 1번으로 순환하며, 열외자를 건너뛰어 조를 편성합니다.</p></header>
+<section class="panel">
+<div class="controls">
+<div class="field"><label for="start">시작 순번</label><select id="start"></select></div>
+<div class="field"><label for="size">조별 인원</label><select id="size"><option value="8" selected>8명</option><option value="7">7명</option><option value="6">6명</option></select></div>
+</div>
+<button class="primary" id="make">조 편성하기</button>
+<div class="hint">선택한 시작 순번이 열외자라면 다음 편성 가능 인원부터 시작합니다.</div>
+</section>
+<section class="panel">
+<div class="section-title">열외자 선택</div>
+<div class="stats" id="stats" style="margin-top:8px"></div>
+<div class="toolbar"><button class="secondary" id="clear">열외 해제</button><button class="secondary" id="all">전체 선택</button></div>
+<div class="people" id="people"></div>
+</section>
+<section class="panel">
+<div class="section-title">편성 결과</div>
+<div class="stats" id="resultStats" style="margin-top:8px"></div>
+<div id="results"><div class="empty">시작 순번과 열외자를 선택한 뒤 편성하기를 눌러주세요.</div></div>
+<div class="toolbar"><button class="secondary" id="copy">결과 복사</button></div>
+</section>
+</main>
+<script>
+const names=["김한수","김민서","홍주용","김영민","신유호","이세현","양민혁","김정현","고연준","지성현","김민혁","육범준","임해진","김지형","장준호","강민준","윤다민","김지환","김건민","김윤호","김준서","조서희","정재윤","김정민","최현찬","송한새","하태인","조광진","오윤성","채다민","최우석","정광원","박태민","장성민","유승헌","조재영"];
+const excluded=new Set();let lastText="";
+const $=id=>document.getElementById(id);
+names.forEach((name,i)=>{const opt=document.createElement("option");opt.value=i+1;opt.textContent=(i+1)+"번 · "+name;$("start").append(opt)});
+function drawPeople(){const root=$("people");root.innerHTML="";names.forEach((name,i)=>{const label=document.createElement("label");label.className="person"+(excluded.has(i+1)?" out":"");const cb=document.createElement("input");cb.type="checkbox";cb.checked=excluded.has(i+1);cb.addEventListener("change",()=>{cb.checked?excluded.add(i+1):excluded.delete(i+1);drawPeople();updateStats()});const span=document.createElement("span");span.textContent=(i+1)+"번 "+name;label.append(cb,span);root.append(label)});updateStats()}
+function updateStats(){ $("stats").innerHTML="<b>"+(36-excluded.size)+"명 편성 가능</b> · "+excluded.size+"명 열외"; }
+function make(){const start=Number($("start").value),size=Number($("size").value);const ordered=[];for(let j=0;j<36;j++){const n=((start-1+j)%36)+1;if(!excluded.has(n))ordered.push(n)}
+const groups=[];for(let i=0;i<ordered.length;i+=size)groups.push(ordered.slice(i,i+size));
+$("resultStats").innerHTML="<b>"+ordered.length+"명</b> · "+groups.length+"개 조 · 시작 "+start+"번";
+const root=$("results");root.innerHTML="";if(!groups.length){root.innerHTML='<div class="empty">편성할 인원이 없습니다.</div>';lastText="편성할 인원이 없습니다.";return}
+groups.forEach((g,i)=>{const box=document.createElement("div");box.className="group";const h=document.createElement("h3");h.textContent=(i+1)+"조 · "+g.length+"명";const members=document.createElement("div");members.className="members";g.forEach(n=>{const m=document.createElement("div");m.className="member";m.innerHTML='<span class="num">'+n+'번</span>'+names[n-1];members.append(m)});box.append(h,members);root.append(box)});
+lastText=groups.map((g,i)=>(i+1)+"조 ("+g.length+"명)\n"+g.map(n=>n+"번 "+names[n-1]).join("\n")).join("\n\n");
+}
+$("make").addEventListener("click",make);$("clear").addEventListener("click",()=>{excluded.clear();drawPeople()});$("all").addEventListener("click",()=>{names.forEach((_,i)=>excluded.add(i+1));drawPeople()});
+$("copy").addEventListener("click",async()=>{if(!lastText){alert("먼저 조 편성을 해주세요.");return}try{await navigator.clipboard.writeText(lastText);$("copy").textContent="복사 완료!";setTimeout(()=>$("copy").textContent="결과 복사",1500)}catch(e){const t=document.createElement("textarea");t.value=lastText;document.body.append(t);t.select();document.execCommand("copy");t.remove();alert("결과를 복사했습니다.")}});
+drawPeople();
+</script></body></html>
